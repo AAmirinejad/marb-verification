@@ -98,6 +98,7 @@ class cl_marb_basic_seq(cl_marb_tb_base_seq):
             await self.sequencer.write_ctrl_reg(True, MarbMode.STATIC)
             await self.client_batch(MarbMode.STATIC, AccessType.WR)
             await self.client_batch(MarbMode.STATIC, AccessType.RD)
+            self.sample_register_coverage()
 
             # Reconfigure only after all requests have completed and while disabled.
             await self.sequencer.write_ctrl_reg(False, MarbMode.STATIC)
@@ -107,6 +108,7 @@ class cl_marb_basic_seq(cl_marb_tb_base_seq):
             await self.sequencer.write_ctrl_reg(True, MarbMode.DYNAMIC)
             await self.client_batch(MarbMode.DYNAMIC, AccessType.WR)
             await self.client_batch(MarbMode.DYNAMIC, AccessType.RD)
+            self.sample_register_coverage()
 
             await memory_task
             assert self.completed_transactions == self.NUM_TRANSACTIONS
