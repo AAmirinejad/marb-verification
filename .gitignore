@@ -1,0 +1,18 @@
+# Local Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Simulator outputs and coverage reports
+sim_build/
+*.fst
+*.vcd
+*.vvp
+results.xml
+*_cov.txt
+*_cov.xml
+merge_cov.xml

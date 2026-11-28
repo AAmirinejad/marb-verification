@@ -1,0 +1,14 @@
+from enum import IntEnum
+
+
+class MarbMode(IntEnum):
+    STATIC = 0
+    DYNAMIC = 1
+
+
+CTRL_REG_ADDR = 0x00
+CTRL_REG_ENABLE_MASK = 0x01
+CTRL_REG_MODE_MASK = 0x06
+DPRIO_REG_ADDR = 0x04
+DPRIO_FIELD_WIDTH = 8
+DPRIO_FIELD_MASK = (1 << DPRIO_FIELD_WIDTH) - 1
