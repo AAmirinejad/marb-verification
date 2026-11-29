@@ -62,6 +62,7 @@ class cl_marb_tb_env(uvm_env):
         self.ref_model.sdt_cfg = self.cfg.client1_cfg
         self.mif_crc_connector = cl_marb_mif_crc_connector.create("mif_crc_connector", self)
         self.mif_crc_connector.sdt_cfg = self.cfg.mif_cfg
+        # Extract the final connector pairs before the scoreboard writes its log.
         self.scoreboard = cl_marb_scb.create("scoreboard", self)
 
 

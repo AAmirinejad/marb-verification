@@ -1,5 +1,6 @@
 """A6 transaction-level CRC predictor for completed CIF transfers."""
 
+from cocotb.simtime import get_sim_time
 from pyuvm import uvm_analysis_port, uvm_subscriber
 
 from cl_marb_seq_item import cl_marb_seq_item
@@ -23,4 +24,6 @@ class cl_marb_ref_model(uvm_subscriber):
         address_width = self.sdt_cfg.ADDR_WIDTH
         data_width = self.sdt_cfg.DATA_WIDTH
         checksum = crc8(int(item.addr), int(item.data), address_width, data_width)
-        self.ap.write(cl_marb_seq_item.from_sdt(item, checksum, address_width, data_width))
+        self.ap.write(cl_marb_seq_item.from_sdt(
+            item, checksum, address_width, data_width, checksum_time_ns=get_sim_time("ns")
+        ))

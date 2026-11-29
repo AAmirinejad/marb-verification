@@ -1,0 +1,7 @@
+CRC scoreboard for cl_marb_reconfigure_test #0
+Transfer	CIF prediction (ns)	DUT CRC sample (ns)	Address	Expected CRC	Observed CRC	CRC result	Overall result
+1	192.001	188.001	0x01	0x6a	0x6a	PASS	PASS
+2	248.001	244.001	0xe7	0xdb	0xdb	PASS	PASS
+3	260.001	256.001	0x00	0x00	0x00	PASS	PASS
+
+Matched: 3, mismatched: 0, unmatched expected: 0, unmatched actual: 0
