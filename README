@@ -23,3 +23,6 @@ run:
 
 The setup script creates a local virtual environment from requirements.txt.
 Simulation results, waveforms, and coverage reports appear in marb/src/tb/sim_build/.
+Each test writes report/A6/<test>_<test_number>_crc.txt. The log lists expected
+and observed checksums with the client prediction time and the DUT CRC sample
+time in simulation nanoseconds.

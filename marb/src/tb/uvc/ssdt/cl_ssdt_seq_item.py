@@ -18,6 +18,7 @@ class cl_ssdt_seq_item(uvm_sequence_item):
         # Transaction objects
         # NOTE: This has a limitation: SSDT_DATA_W cannot be higher then 2**64. The same goes for the 'data'
         self.data = vsc.rand_bit_t(8)
+        self.sample_time_ns = None
 
     def __eq__(self, other) -> bool:
         """ defines how sequence items are compared. """

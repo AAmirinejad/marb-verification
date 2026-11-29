@@ -3,6 +3,7 @@
 - UVM monitor is responsible for capturing signal activity from the design interface and translate it into transaction level data objects that can be sent to other components.
 """
 
+from cocotb.simtime import get_sim_time
 from cocotb.triggers import ReadOnly, RisingEdge
 from pyuvm import ConfigDB, uvm_analysis_port, uvm_monitor
 
@@ -61,6 +62,7 @@ class cl_ssdt_monitor(uvm_monitor):
                 seq_item_counter += 1
 
                 item.data = int(self.vif.data.value)
+                item.sample_time_ns = get_sim_time("ns")
 
                 self.logger.debug(f"Monitor transaction end : {item}")
 
