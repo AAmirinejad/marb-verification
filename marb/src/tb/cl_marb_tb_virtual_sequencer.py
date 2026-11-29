@@ -61,9 +61,6 @@ class cl_marb_tb_virtual_sequencer(uvm_sequencer):
         )
 
     async def _client_transfer(self, client, address, access, data, delay, name):
-        if client not in (1, 2, 3):
-            raise ValueError(f"Invalid CIF number: {client}. Use 1, 2, or 3.")
-        sequencers = (self.client1_sequencer, self.client2_sequencer, self.client3_sequencer)
         seq = cl_sdt_single_seq.create(name)
         seq.s_item = cl_sdt_seq_item.create(f"{name}_item")
         seq.s_item.access = access
@@ -72,7 +69,21 @@ class cl_marb_tb_virtual_sequencer(uvm_sequencer):
         seq.s_item.no_producer_consumer_delays = 1
         seq.s_item.consumer_delay_rdwr1_ack1 = 0
         seq.delay_before_transaction = delay
+        return await self.send_client_request(client, seq)
+
+    async def send_client_request(self, client, seq):
+        """Start a prepared SDT sequence on the selected client."""
+        if client not in (1, 2, 3):
+            raise ValueError(f"Invalid CIF number: {client}. Use 1, 2, or 3.")
+        sequencers = (self.client1_sequencer, self.client2_sequencer, self.client3_sequencer)
         await seq.start(sequencers[client - 1])
+        return await seq.get_response()
+
+    async def send_mif_response(self, item, *, name="mif_response"):
+        """Run one consumer response and wait for its SDT handshake."""
+        seq = cl_sdt_single_seq.create(name)
+        seq.s_item = item
+        await seq.start(self.mif_sequencer)
         return await seq.get_response()
 
     async def write_ctrl_reg(self, enabled, mode):
