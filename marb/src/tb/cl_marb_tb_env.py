@@ -7,8 +7,8 @@ from cl_marb_scb import cl_marb_scb
 from cl_marb_tb_reg_model import cl_marb_tb_reg_model
 from cl_marb_tb_virtual_sequencer import cl_marb_tb_virtual_sequencer
 from uvc.apb import cl_apb_agent, if_apb_assert_check
-from uvc.sdt import cl_sdt_agent
-from uvc.ssdt import cl_ssdt_agent
+from uvc.sdt import cl_sdt_agent, if_sdt_assert_check
+from uvc.ssdt import cl_ssdt_agent, if_ssdt_assert_check
 
 
 class cl_marb_tb_env(uvm_env):
@@ -106,7 +106,12 @@ class cl_marb_tb_env(uvm_env):
             vif = self.cfg.apb_cfg.vif,
         )
         self.assert_check_apb.cfg = self.cfg.apb_cfg
-
+        self.sdt_assertions = [
+            if_sdt_assert_check(cfg.vif)
+            for cfg in (self.cfg.client1_cfg, self.cfg.client2_cfg, self.cfg.client3_cfg, self.cfg.mif_cfg)
+        ]
+        crc_vif = self.cfg.crc_cfg.vif
+        self.assert_check_ssdt = if_ssdt_assert_check(vif=crc_vif, name=crc_vif.name)
 
         self.logger.info("End build_phase() -> MARB env")
 
@@ -138,8 +143,13 @@ class cl_marb_tb_env(uvm_env):
 
     async def run_phase(self):
 
-        # Start APB IF assertion checker
         cocotb.start_soon(self.assert_check_apb.check_assertions())
+        cocotb.start_soon(self.assert_check_ssdt.check_assertions())
+        for checker in self.sdt_assertions:
+            cocotb.start_soon(checker.check_assertions())
 
     def check_phase(self):
         assert self.assert_check_apb.passed, "APB IF assertions failed"
+        assert self.assert_check_ssdt.passed, "sSDT IF assertions failed on CRC"
+        failed = [checker.name for checker in self.sdt_assertions if not checker.passed]
+        assert not failed, f"SDT IF assertions failed on {', '.join(failed)}"
