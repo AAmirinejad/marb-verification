@@ -20,8 +20,7 @@ class cl_marb_random_config:
 def create_random_client_request(name):
     """Generate an SDT request and its start delay."""
     sequence = cl_sdt_single_seq.create(name)
-    with sequence.randomize_with() as request:
-        request.s_item.no_producer_consumer_delays == 1
+    sequence.randomize()
     return sequence
 
 
