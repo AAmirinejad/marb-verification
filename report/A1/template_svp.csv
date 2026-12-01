@@ -1,0 +1,24 @@
+ID ,Design requirement ,Coverage         ,Verification Criteria ,Priority        ,Type            ,Comment
+0,DR01,--,"Basic test, register mirror, A7 timing checker",High,Design,The basic test exercises post-reset recovery.
+1,DR02,--,"A5 protocol assertions, A7 timing checker",High,Design,Sampling covers clock edges only.
+2,DR04,"covergroup_registers.cp_prio0, cp_prio1, cp_prio2, cp_mode","APB monitor, register mirror, A7 timing checker",High,Design,--
+3,DR05,"covergroup_registers.cp_mode, cp_prio0, cp_prio1, cp_prio2","Random sequence, reconfiguration test, A7 timing checker",High,Design,The reconfiguration test holds requests pending through a mode change.
+4,DR06,covergroup_registers.cp_enable,"Virtual sequences, A7 timing checker",High,Design,Stimulus enforces APB configuration write ordering.
+5,DR07,--,"Virtual sequences, A7 timing checker",High,Design,Stimulus enforces the six-cycle settling wait.
+6,DR08,--,A7 timing checker,High,Design,A7 checks one active MIF request and one CIF ACK per completion.
+7,DR09,"covergroup_registers.cp_mode, cp_prio0, cp_prio1, cp_prio2","A7 timing checker, register mirror",High,Design,"Bug with 0 priority was found"
+8,DR10,"cg_delays on CIF1, CIF2, CIF3 and MIF",A7 timing checker,High,Design,Random traffic varies the MIF response delay.
+9,DR11,"cg_fulltrans and cg_delays on CIF1, CIF2, CIF3 and MIF",SDT assertions,High,Design,PR1 through PR5 run on all three CIFs and the MIF.
+10,DR12,cg_ssdt.cp_data,sSDT assertions,High,Design,The checker runs from initial reset release until the next reset.
+11,DR13,cg_ssdt.cp_data,"CRC monitor, MIF-CRC connector, scoreboard",High,Design,FIFO pairing checks transaction association only.
+12,DR14,cg_ssdt.cp_data and cg_fulltrans.fulltrans_access,"Reference model, scoreboard",High,Design,CRC-8 covers address and transferred data.
+13,DR15,"cg_delays on CIF1, CIF2, CIF3 and MIF",A7 timing checker,High,Design,Persistence checking starts at the MIF grant.
+14,DR03,"cg_fulltrans on CIF1, CIF2, CIF3 and MIF, plus APB cg_trans_kind","Base test, basic test, APB and SDT UVCs",Low,Design,The basic test drives traffic from all three CIFs.
+15,SDT PR1,cg_fulltrans.fulltrans_access,SDT assertions (single_request),High,Protocol,Coverage records legal read and write operations.
+16,SDT PR2,cg_fulltrans.fulltrans_addr,SDT assertions (address_value),High,Protocol,The zero-priority probe triggered this assertion on the MIF.
+17,SDT PR3,cg_fulltrans.fulltrans_cross,SDT assertions (write_data_value),High,Protocol,Write bins exercise address and write-data ranges.
+18,SDT PR4,cg_delays,SDT assertions (ack_value),High,Protocol,Applies to each CIF and the MIF.
+19,SDT PR5,cg_fulltrans.fulltrans_cross,SDT assertions (read_data_value),High,Protocol,Read bins exercise address and read-data ranges.
+20,sSDT PR1,--,sSDT assertions (reset_values),High,Protocol,The check task starts after initial reset release.
+21,sSDT PR2,cg_ssdt.cp_data,sSDT assertions (data_value),High,Protocol,"Coverage records zero, maximum, and other valid CRC values."
+22,sSDT PR3,--,sSDT assertions (stable_data),High,Protocol,CRC value coverage samples valid transfers only.
