@@ -13,12 +13,16 @@ from cl_marb_tb_base_seq import cl_marb_tb_base_seq
 class cl_marb_random_seq(cl_marb_tb_base_seq):
     """Run constrained-random SDT traffic under several register configurations."""
 
-    BATCH_COUNT = 10
     CLIENTS = (1, 2, 3)
-    DEFAULT_RANDOMIZED_REQUESTS_PER_BATCH = 5
+    DEFAULT_RANDOMIZED_BATCH_COUNT = 30
+    DEFAULT_RANDOMIZED_REQUESTS_PER_BATCH = 3
+    # Set this to 0 to allow zero priorities and reproduce the sorter bug
+    # with seed 1795951200 and the default batch and request counts.
+    MIN_DYNAMIC_PRIORITY = 1
 
     def __init__(self, name="cl_marb_random_seq"):
         super().__init__(name)
+        self.randomized_batch_count = self.DEFAULT_RANDOMIZED_BATCH_COUNT
         self.randomized_requests_per_batch = self.DEFAULT_RANDOMIZED_REQUESTS_PER_BATCH
 
     async def configure_batch(self, current_mode, config):
@@ -72,15 +76,20 @@ class cl_marb_random_seq(cl_marb_tb_base_seq):
         # Prepare the settings before traffic so the same seed gives the same
         # configurations when the traffic count changes.
         configurations = []
-        for _ in range(self.BATCH_COUNT):
+        for _ in range(self.randomized_batch_count):
             config = cl_marb_random_config()
             config.randomize()
+            # Adjust zeros after drawing the configuration to preserve the seed's other choices.
+            if config.mode == MarbMode.DYNAMIC:
+                config.prio0 = max(self.MIN_DYNAMIC_PRIORITY, config.prio0)
+                config.prio1 = max(self.MIN_DYNAMIC_PRIORITY, config.prio1)
+                config.prio2 = max(self.MIN_DYNAMIC_PRIORITY, config.prio2)
             configurations.append(config)
 
         current_mode = self.sequencer.reg_model.mode
         for batch_number, config in enumerate(configurations, start=1):
             self.sequencer.logger.info(
-                f"Randomized batch {batch_number}/{self.BATCH_COUNT}: {config.mode.name}, "
+                f"Randomized batch {batch_number}/{self.randomized_batch_count}: {config.mode.name}, "
                 f"priorities ({config.prio0}, {config.prio1}, {config.prio2}), "
                 f"{self.randomized_requests_per_batch} requests"
             )

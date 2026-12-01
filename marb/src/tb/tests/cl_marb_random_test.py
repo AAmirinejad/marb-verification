@@ -21,6 +21,11 @@ class cl_marb_random_test(cl_marb_tb_base_test):
         try:
             await super().run_phase()
             sequence = self.virtual_sequence
+            sequence.randomized_batch_count = int(cocotb.plusargs.get(
+                "randomized_batch_count", sequence.randomized_batch_count
+            ))
+            if sequence.randomized_batch_count <= 0:
+                raise ValueError("randomized_batch_count must be positive")
             sequence.randomized_requests_per_batch = int(cocotb.plusargs.get(
                 "randomized_requests_per_batch", sequence.randomized_requests_per_batch
             ))
@@ -32,7 +37,7 @@ class cl_marb_random_test(cl_marb_tb_base_test):
 
     def report_phase(self):
         sequence = self.virtual_sequence
-        expected = sequence.BATCH_COUNT * sequence.randomized_requests_per_batch
+        expected = sequence.randomized_batch_count * sequence.randomized_requests_per_batch
         actual = self.marb_tb_env.scoreboard.success
         assert actual == expected, f"Expected {expected} scoreboard matches, got {actual}"
         super().report_phase()
