@@ -16,7 +16,7 @@ class cl_marb_mif_crc_connector(uvm_component):
         while self.mif_fifo.can_get() and self.crc_fifo.can_get():
             _, transfer = self.mif_fifo.try_get()
             _, crc_sample = self.crc_fifo.try_get()
-            self.ap.write(cl_marb_seq_item.from_sdt(
+            self.ap.write(cl_marb_seq_item.create(
                 transfer, crc_sample.data, self.sdt_cfg.ADDR_WIDTH, self.sdt_cfg.DATA_WIDTH,
                 checksum_time_ns=crc_sample.sample_time_ns,
             ))

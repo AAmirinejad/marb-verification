@@ -114,8 +114,8 @@ class cl_marb_tb_env(uvm_env):
         crc_vif = self.cfg.crc_cfg.vif
         self.assert_check_ssdt = if_ssdt_assert_check(vif=crc_vif, name=crc_vif.name)
 
-        # Model Checker
-        self.timing_checker = cl_marb_timing_checker([self.cfg.client1_cfg.vif, self.cfg.client2_cfg.vif, self.cfg.client3_cfg.vif], self.cfg.mif_cfg.vif)
+        client_vifs = (self.cfg.client1_cfg.vif, self.cfg.client2_cfg.vif, self.cfg.client3_cfg.vif)
+        self.timing_checker = cl_marb_timing_checker(client_vifs, self.cfg.mif_cfg.vif)
 
         self.logger.info("End build_phase() -> MARB env")
 
@@ -151,6 +151,7 @@ class cl_marb_tb_env(uvm_env):
 
         cocotb.start_soon(self.assert_check_apb.check_assertions())
         cocotb.start_soon(self.assert_check_ssdt.check_assertions())
+        cocotb.start_soon(self.timing_checker.check_assertions())
         for checker in self.sdt_assertions:
             cocotb.start_soon(checker.check_assertions())
 
@@ -159,3 +160,4 @@ class cl_marb_tb_env(uvm_env):
         assert self.assert_check_ssdt.passed, "sSDT IF assertions failed on CRC"
         failed = [checker.name for checker in self.sdt_assertions if not checker.passed]
         assert not failed, f"SDT IF assertions failed on {', '.join(failed)}"
+        self.timing_checker.check_results()

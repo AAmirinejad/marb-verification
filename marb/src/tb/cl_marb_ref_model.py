@@ -24,6 +24,6 @@ class cl_marb_ref_model(uvm_subscriber):
         address_width = self.sdt_cfg.ADDR_WIDTH
         data_width = self.sdt_cfg.DATA_WIDTH
         checksum = crc8(int(item.addr), int(item.data), address_width, data_width)
-        self.ap.write(cl_marb_seq_item.from_sdt(
+        self.ap.write(cl_marb_seq_item.create(
             item, checksum, address_width, data_width, checksum_time_ns=get_sim_time("ns")
         ))

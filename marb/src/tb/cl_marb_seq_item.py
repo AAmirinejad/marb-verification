@@ -10,7 +10,7 @@ class cl_marb_seq_item(cl_sdt_seq_item):
         self.checksum_time_ns = None
 
     @classmethod
-    def from_sdt(cls, item, checksum, addr_width, data_width, *, checksum_time_ns=None):
+    def create(cls, item, checksum, addr_width, data_width, *, checksum_time_ns=None):
         result = cls(item.get_name(), addr_width, data_width)
         result.access = item.access
         result.addr = item.addr

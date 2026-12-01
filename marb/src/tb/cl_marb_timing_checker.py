@@ -1,33 +1,30 @@
-from cocotb.triggers import RisingEdge
+from dataclasses import dataclass
+
+from cocotb.triggers import ReadOnly, RisingEdge
 from pyuvm import uvm_root
 
 from cl_marb_common import MarbMode
 
 
-def _bit_is_one(signal):
-    """Safely read a 1-bit cocotb signal as bool."""
-    if signal is None or signal.value is None:
-        return False
-    try:
-        return bool(int(signal.value))
-    except ValueError:
-        return False
+@dataclass(frozen=True)
+class _Request:
+    read: bool
+    write: bool
+    address: int | None
 
 
-def _int_val(signal):
-    """Safely read a multi-bit cocotb signal as int, or None if X/Z."""
-    if signal is None or signal.value is None:
+def _read_request(vif):
+    read = vif.rd.value == 1
+    write = vif.wr.value == 1
+    if not (read or write):
         return None
-    try:
-        return int(signal.value)
-    except ValueError:
-        return None
+
+    address = vif.addr.value
+    return _Request(read, write, int(address) if address.is_resolvable else None)
 
 
 class cl_marb_timing_checker:
-    """Pin/cycle-level timing and arbitration checker for Memory Arbiter (A7)."""
-
-    DPRIO_UPDATE_CYCLES = 6
+    """Check grant selection and ACK routing at the CIF and MIF pins."""
 
     def __init__(self, client_vifs, mif_vif, reg_model=None, name="marb_timing_checker"):
         if len(client_vifs) != 3:
@@ -36,133 +33,102 @@ class cl_marb_timing_checker:
         self.client_vifs = list(client_vifs)
         self.mif_vif = mif_vif
         self.reg_model = reg_model
-        self.clk = self.mif_vif.clk
-        self.rst = self.mif_vif.rst
+        self.clk = mif_vif.clk
+        self.rst = mif_vif.rst
 
         self.passed = True
-        self.active_service_client = None  # Index 0..2 while a MIF op is in progress
-        self._last_observed_prios = None
-        self._prio_update_countdown = 0
-        self._pending_prio_apply_on_dynamic = False
+        self.grants_checked = 0
+        self.acks_checked = 0
+        self.active_service_client = None
+        self._active_request = None
 
     def _fail(self, msg):
         self.passed = False
         uvm_root().logger.error(f"[{self.name}] {msg}")
 
-    def _reset_state(self):
+    def _clear_grant(self):
         self.active_service_client = None
-        self._last_observed_prios = None
-        self._prio_update_countdown = 0
-        self._pending_prio_apply_on_dynamic = False
+        self._active_request = None
 
-    def _requesting_clients(self):
-        """Return indices (0, 1, 2) of clients currently asserting rd or wr."""
-        reqs = []
-        for idx, cif in enumerate(self.client_vifs):
-            if _bit_is_one(cif.rd) or _bit_is_one(cif.wr):
-                reqs.append(idx)
-        return reqs
-
-    def _acked_clients(self):
-        """Return indices (0, 1, 2) of clients receiving ack on this cycle."""
-        return [idx for idx, cif in enumerate(self.client_vifs) if _bit_is_one(cif.ack)]
-
-    def _update_priority_timing(self):
-        """Track the 6-cycle dynamic priority update delay after register changes."""
-        if self.reg_model is None:
+    def _check_ack(self, mif_ack, client_acks):
+        if not mif_ack:
+            if client_acks:
+                self._fail(f"CIF ACKs {client_acks} without a MIF ACK")
             return
 
-        prios = self.reg_model.priorities
-        if self._last_observed_prios is None:
-            self._last_observed_prios = prios
-        elif prios != self._last_observed_prios:
-            self._last_observed_prios = prios
-            self._prio_update_countdown = self.DPRIO_UPDATE_CYCLES
-            self._pending_prio_apply_on_dynamic = True
+        self.acks_checked += 1
+        client = self.active_service_client
+        if client is None:
+            self._fail("MIF ACK without an active grant")
+        elif client_acks != [client]:
+            self._fail(f"MIF ACK expected on CIF{client}, observed CIF ACKs {client_acks}")
+        self._clear_grant()
 
-        # Countdown advances once priorities are updated in dynamic mode
-        if self.reg_model.mode == MarbMode.DYNAMIC and self._pending_prio_apply_on_dynamic:
-            if self._prio_update_countdown > 0:
-                self._prio_update_countdown -= 1
-            if self._prio_update_countdown == 0:
-                self._pending_prio_apply_on_dynamic = False
+    def _check_grant(self, pending, actual):
+        self.grants_checked += 1
+        if self.reg_model is not None and not self.reg_model.enable:
+            self._fail(f"New MIF grant while MARB is disabled: {actual}")
+            return
+        if not pending:
+            self._fail(f"New MIF grant with no CIF request at the grant edge: {actual}")
+            return
 
-    def _expected_winner(self, req_clients):
-        """Pick expected client index (0..2) from req_clients given mode & priorities."""
-        if not req_clients:
-            return None
+        # Dynamic traffic starts after the programmed DPRIO order has settled.
+        if self.reg_model is not None and self.reg_model.mode == MarbMode.DYNAMIC:
+            priorities = self.reg_model.priorities
+            client = max(pending, key=lambda source: (priorities[source - 1], -source))
+        else:
+            client = min(pending)
 
-        if self.reg_model is None or self.reg_model.mode == MarbMode.STATIC:
-            # Static priority: CIF1 (0) > CIF2 (1) > CIF3 (2)
-            return min(req_clients)
-
-        # Dynamic priority: highest priority value wins; ties break by lowest index
-        prios = self.reg_model.priorities
-        return max(req_clients, key=lambda idx: (prios[idx], -idx))
+        expected = pending[client]
+        self.active_service_client = client
+        self._active_request = actual
+        if actual != expected:
+            self._fail(
+                f"Arbitration mismatch at grant: expected CIF{client} {expected} "
+                f"from pending CIFs {list(pending)}, observed MIF {actual}"
+            )
 
     async def check_assertions(self):
         while True:
             await RisingEdge(self.clk)
-
-            if _bit_is_one(self.rst):
-                self._reset_state()
+            if self.rst.value != 0:
+                self._clear_grant()
                 continue
 
-            self._update_priority_timing()
+            # Capture CIF requests before the RTL and drivers react to this edge.
+            pending = {
+                source: request
+                for source, vif in enumerate(self.client_vifs, start=1)
+                if (request := _read_request(vif)) is not None
+            }
+            mif_before = _read_request(self.mif_vif)
+            mif_ack = self.mif_vif.ack.value == 1
+            client_acks = [
+                source for source, vif in enumerate(self.client_vifs, start=1)
+                if vif.ack.value == 1
+            ]
+            self._check_ack(mif_ack, client_acks)
 
-            reqs = self._requesting_clients()
-            client_acks = self._acked_clients()
-            mif_rd = _bit_is_one(self.mif_vif.rd)
-            mif_wr = _bit_is_one(self.mif_vif.wr)
-            mif_ack = _bit_is_one(self.mif_vif.ack)
-            mif_active_req = mif_rd or mif_wr
-
-            # DR08: At most one CIF may be ACK'ed in the same clock cycle
-            if len(client_acks) > 1:
-                self._fail(f"Multiple CIFs ACK'ed on same clock cycle: clients={client_acks}")
-
-            # Disabled arbiter should not grant/ACK new transactions
-            if self.reg_model is not None and not self.reg_model.enable:
-                if mif_ack or client_acks:
-                    self._fail(
-                        f"ACK asserted while MARB disabled: mif_ack={mif_ack}, client_acks={client_acks}"
-                    )
+            await ReadOnly()
+            if self.rst.value != 0:
+                self._clear_grant()
                 continue
 
-            # If a client transaction is already in flight on MIF, don't swap winner mid-service
-            if self.active_service_client is not None:
-                if not mif_active_req and not mif_ack:
-                    self._fail(
-                        f"MIF request dropped before completion while serving client {self.active_service_client}"
-                    )
-                if mif_ack:
-                    self.active_service_client = None
-                continue
+            mif_after = _read_request(self.mif_vif)
+            if self._active_request is not None:
+                if mif_after != self._active_request:
+                    self._fail(f"MIF request changed before ACK for CIF{self.active_service_client}")
+            elif mif_before is None and mif_after is not None:
+                # The APB monitor publishes the write by ReadOnly. At this edge
+                # that value reflects the configuration used by the RTL for the grant.
+                self._check_grant(pending, mif_after)
 
-            # When a new MIF request is asserted and reqs are present, verify winner
-            if mif_active_req and reqs:
-                expected = self._expected_winner(reqs)
-                mif_addr = _int_val(self.mif_vif.addr)
-
-                # Match MIF request against requesting clients (by op type and/or addr if available)
-                matching_clients = []
-                for idx in reqs:
-                    cif = self.client_vifs[idx]
-                    same_op = (mif_rd and _bit_is_one(cif.rd)) or (mif_wr and _bit_is_one(cif.wr))
-                    cif_addr = _int_val(cif.addr)
-                    same_addr = (mif_addr is None or cif_addr is None or mif_addr == cif_addr)
-                    if same_op and same_addr:
-                        matching_clients.append(idx)
-
-                if matching_clients and expected not in matching_clients:
-                    self._fail(
-                        f"Arbitration mismatch: expected client {expected} among reqs={reqs} "
-                        f"(mode={self.reg_model.mode if self.reg_model else 'N/A'}, "
-                        f"prios={self.reg_model.priorities if self.reg_model else 'N/A'}), "
-                        f"but MIF matches clients={matching_clients}"
-                    )
-
-                if not mif_ack:
-                    self.active_service_client = expected if expected in matching_clients else (
-                        matching_clients[0] if matching_clients else expected
-                    )
+    def check_results(self):
+        uvm_root().logger.info(
+            f"[{self.name}] Checked {self.grants_checked} grants and {self.acks_checked} MIF ACKs"
+        )
+        assert self.passed, "A7 timing assertions failed"
+        assert self.active_service_client is None, (
+            f"A7 timing checker has an unacknowledged grant for CIF{self.active_service_client}"
+        )
