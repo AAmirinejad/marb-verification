@@ -1,10 +1,10 @@
 ID ,Design requirement ,Coverage         ,Verification Criteria ,Priority        ,Type            ,Comment
 0,DR01,--,"Basic test, register mirror, A7 timing checker",High,Design,The basic test exercises post-reset recovery.
-1,DR02,--,"A5 protocol assertions, A7 timing checker",High,Design,Sampling covers clock edges only.
-2,DR04,"covergroup_registers.cp_prio0, cp_prio1, cp_prio2, cp_mode","APB monitor, register mirror, A7 timing checker",High,Design,--
+1,DR02,--,"A5 protocol assertions, A7 timing checker",Medium,Design,Sampling covers clock edges only.
+2,DR04,"covergroup_registers.cp_prio0, cp_prio1, cp_prio2, cp_mode","APB monitor, register mirror, A7 timing checker",Medium,Design,--
 3,DR05,"covergroup_registers.cp_mode, cp_prio0, cp_prio1, cp_prio2","Random sequence, reconfiguration test, A7 timing checker",High,Design,The reconfiguration test holds requests pending through a mode change.
-4,DR06,covergroup_registers.cp_enable,"Virtual sequences, A7 timing checker",High,Design,Stimulus enforces APB configuration write ordering.
-5,DR07,--,"Virtual sequences, A7 timing checker",High,Design,Stimulus enforces the six-cycle settling wait.
+4,DR06,covergroup_registers.cp_enable,"Virtual sequences, A7 timing checker",Medium,Design,Stimulus enforces APB configuration write ordering.
+5,DR07,--,"Virtual sequences, A7 timing checker",Medium,Design,Stimulus enforces the six-cycle settling wait.
 6,DR08,--,A7 timing checker,High,Design,A7 checks one active MIF request and one CIF ACK per completion.
 7,DR09,"covergroup_registers.cp_mode, cp_prio0, cp_prio1, cp_prio2","A7 timing checker, register mirror",High,Design,"Bug with 0 priority was found"
 8,DR10,"cg_delays on CIF1, CIF2, CIF3 and MIF",A7 timing checker,High,Design,Random traffic varies the MIF response delay.
@@ -21,4 +21,4 @@ ID ,Design requirement ,Coverage         ,Verification Criteria ,Priority       
 19,SDT PR5,cg_fulltrans.fulltrans_cross,SDT assertions (read_data_value),High,Protocol,Read bins exercise address and read-data ranges.
 20,sSDT PR1,--,sSDT assertions (reset_values),High,Protocol,The check task starts after initial reset release.
 21,sSDT PR2,cg_ssdt.cp_data,sSDT assertions (data_value),High,Protocol,"Coverage records zero, maximum, and other valid CRC values."
-22,sSDT PR3,--,sSDT assertions (stable_data),High,Protocol,CRC value coverage samples valid transfers only.
+22,sSDT PR3,--,sSDT assertions (stable_data),Low,Protocol,CRC value coverage samples valid transfers only.
